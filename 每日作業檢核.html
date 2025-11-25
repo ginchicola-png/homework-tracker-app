@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>作業小幫手</title>
+    <!-- 載入 Tailwind CSS CDN (用於樣式) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 載入 React, ReactDOM, 和 Babel (用於在瀏覽器中運行 JSX) -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        /* 確保全寬度，讓應用程式填滿螢幕 */
+        body, #root {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            min-height: 100vh;
+        }
+        /* 定義 Tailwind CSS 的動畫 */
+        @keyframes fade-in {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes pulse-bright {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: .7; transform: scale(1.02); }
+        }
+        .animate-fade-in { animation: fade-in 0.5s ease-out; }
+        .animate-pulse-bright { animation: pulse-bright 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+        .animate-bounce-cute {
+            animation: bounce 1s infinite;
+        }
+        /* 讓按鈕在點擊時有凹陷的氣泡感 */
+        .bubbly-button-active:active {
+            transform: scale(0.95);
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+        }
+    </style>
+</head>
+<body class="bg-sky-50">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+        
+        // 為了讓 Lucide-react 圖標能在 HTML 中運行，我們手動定義它們的 SVG
+        const Calendar = (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>;
+        const Plus = (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>;
+        const Trash2 = (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M7 6V4a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v2"/></svg>;
+        const CheckCircle = (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M9 11l3 3L22 4"/></svg>;
+        const AlertCircle = (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>;
+        const Edit2 = (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.85 2.85 0 0 1 4 4L7 21H3l1-4z"/></svg>;
+        const X = (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>;
+        const RotateCcw = (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>;
+        const Eraser = (props) => <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.76 4.76a2 2 0 0 0-2.83 0L15 7.6l2.83 2.83L20.76 7.6a2 2 0 0 0 0-2.83z"/><path d="M10.15 11.15L3 18.3V21h2.7L12.85 13.85"/></svg>;
+
+
+        // Custom Confirmation Modal Component (使用更可愛的配色)
+        const CustomConfirmModal = ({ isOpen, message, onConfirm, onCancel }) => {
+            if (!isOpen) return null;
+
+            return (
+                <div className="fixed inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center z-50 p-4 animate-fade-in">
+                    <div className="bg-white rounded-3xl shadow-xl w-full max-w-sm p-6 space-y-4 transform scale-100 transition-transform border-4 border-pink-200">
+                        <div className="text-xl font-extrabold text-pink-600 flex items-center gap-2">
+                            <AlertCircle className="w-7 h-7 text-pink-400" />
+                            ❗ 確認一下 ❗
+                        </div>
+                        <p className="text-gray-700 whitespace-pre-line text-base">{message}</p>
+                        <div className="flex justify-end gap-3">
+                            <button
+                                onClick={onCancel}
+                                className="px-4 py-2 bg-gray-200 text-gray-700 rounded-xl hover:bg-gray-300 transition-colors font-medium bubbly-button-active"
+                            >
+                                🙅‍♀️ 取消
+                            </button>
+                            <button
+                                onClick={onConfirm}
+                                className="px-4 py-2 bg-pink-500 text-white rounded-xl hover:bg-pink-600 transition-colors font-medium bubbly-button-active shadow-md shadow-pink-300/50"
+                            >
+                                🗑️ 確定執行
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+
+        const HomeworkTracker = () => {
+          // --- 基礎設定：學生座號 (已移除 17, 18, 19, 20) ---
+          const originalTotalStudents = 31; // 假設班級總人數原本是 31 號
+          const excludedIds = [17, 18, 19, 20];
+          
+          // 產生座位號碼陣列 (1-16, 21-31)
+          const studentIds = Array.from({ length: originalTotalStudents }, (_, i) => i + 1)
+                                    .filter(id => !excludedIds.includes(id));
+          
+          // 實際學生人數 (31 - 4 = 27)
+          const totalStudents = studentIds.length;
+
+          // 狀態管理 (使用 LocalStorage 模擬持久化，以實現每日記錄記憶功能)
+          // currentDate: 控制顯示和修改哪一天的紀錄
+          const [currentDate, setCurrentDate] = useState(new Date().toISOString().split('T')[0]);
+          const [assignments, setAssignments] = useState([]);
+          const [newAssignmentName, setNewAssignmentName] = useState('');
+          const [editingId, setEditingId] = useState(null);
+          const [editName, setEditName] = useState('');
+          // records: 儲存所有日期的繳交資料，以日期 (YYYY-MM-DD) 為鍵，實現跨日紀錄
+          // 範例結構: { '2025-11-25': { 'hw-1': [1, 21], 'hw-2': [5, 6] }, ... }
+          const [records, setRecords] = useState({});
+
+          // Modal 狀態
+          const [isModalOpen, setIsModalOpen] = useState(false);
+          const [modalMessage, setModalMessage] = useState('');
+          const [modalAction, setModalAction] = useState(() => () => {});
+
+          // Modal 處理函數
+          const openModal = (message, action) => {
+              setModalMessage(message);
+              setModalAction(() => action);
+              setIsModalOpen(true);
+          };
+
+          const handleConfirm = () => {
+              modalAction();
+              setIsModalOpen(false);
+          };
+
+          const handleCancel = () => {
+              setIsModalOpen(false);
+          };
+
+
+          // 初始化：從 LocalStorage 讀取資料
+          useEffect(() => {
+            try {
+                // 讀取包含所有日期紀錄的物件
+                const savedRecords = localStorage.getItem('homeworkRecords');
+                // 讀取作業項目清單 (作業項目不隨日期改變)
+                const savedAssignments = localStorage.getItem('homeworkAssignments');
+                
+                if (savedRecords) {
+                  setRecords(JSON.parse(savedRecords));
+                }
+                if (savedAssignments) {
+                  setAssignments(JSON.parse(savedAssignments));
+                }
+            } catch (e) {
+                console.error("無法從 LocalStorage 讀取資料:", e);
+            }
+          }, []);
+
+          // 當資料變動時，儲存到 LocalStorage
+          useEffect(() => {
+            try {
+                localStorage.setItem('homeworkRecords', JSON.stringify(records));
+            } catch (e) {
+                console.error("無法儲存紀錄到 LocalStorage:", e);
+            }
+          }, [records]);
+
+          useEffect(() => {
+            try {
+                localStorage.setItem('homeworkAssignments', JSON.stringify(assignments));
+            } catch (e) {
+                console.error("無法儲存作業項目到 LocalStorage:", e);
+            }
+          }, [assignments]);
+
+          // 切換學生繳交狀態
+          const toggleStudent = (assignmentId, studentId) => {
+            setRecords(prev => {
+              // 確保只修改當前日期下的紀錄
+              const dayRecords = prev[currentDate] || {};
+              const assignmentRecord = dayRecords[assignmentId] || [];
+              
+              let newAssignmentRecord;
+              if (assignmentRecord.includes(studentId)) {
+                // 如果已存在，則移除 (變為未繳交)
+                newAssignmentRecord = assignmentRecord.filter(id => id !== studentId);
+              } else {
+                // 如果不存在，則加入 (變為已繳交)
+                newAssignmentRecord = [...assignmentRecord, studentId];
+              }
+
+              return {
+                ...prev,
+                [currentDate]: { // 使用 currentDate 作為鍵，確保儲存到正確的日期
+                  ...dayRecords,
+                  [assignmentId]: newAssignmentRecord
+                }
+              };
+            });
+          };
+
+          // 新增作業類別
+          const addAssignment = () => {
+            if (newAssignmentName.trim() === '') return;
+            const newId = `hw-${Date.now()}`;
+            setAssignments([...assignments, { id: newId, name: newAssignmentName }]);
+            setNewAssignmentName('');
+          };
+
+          // 處理新增作業的 Enter 鍵
+          const handleAddKeyDown = (e) => {
+            if (e.key === 'Enter') {
+              addAssignment();
+            }
+          };
+
+          // 開始編輯作業名稱
+          const startEditing = (id, currentName) => {
+            setEditingId(id);
+            setEditName(currentName);
+          };
+
+          // 儲存編輯後的名稱
+          const saveEdit = (id) => {
+            if (editName.trim() !== '') {
+              setAssignments(assignments.map(a => a.id === id ? { ...a, name: editName } : a));
+            }
+            setEditingId(null);
+          };
+
+          // 處理編輯時的按鍵
+          const handleEditKeyDown = (e, id) => {
+            if (e.key === 'Enter') {
+              saveEdit(id);
+            } else if (e.key === 'Escape') {
+              setEditingId(null);
+            }
+          };
+
+          // 刪除作業類別 (整個欄位移除)
+          const deleteAssignment = (id) => {
+            openModal(
+                '確定要「移除」這個作業類別嗎？\n\n注意：這會永久刪除此項目和它所有的點名紀錄。',
+                () => setAssignments(assignments.filter(a => a.id !== id))
+            );
+          };
+
+          // 清空某作業的勾選紀錄 (保留項目，只清空打勾)
+          const clearAssignmentRecord = (assignmentId) => {
+            openModal(
+                '確定要清空此作業的勾選紀錄嗎？\n\n注意：此作業在今天的所有學生將變回「未繳交」狀態。',
+                () => {
+                    setRecords(prev => ({
+                        ...prev,
+                        [currentDate]: {
+                            ...prev[currentDate],
+                            [assignmentId]: []
+                        }
+                    }));
+                }
+            );
+          };
+
+          // 清空今日所有勾選 (保留所有項目，全部重置)
+          const resetTodayRecords = () => {
+            if (assignments.length === 0) return;
+            openModal(
+                `確定要清空今日 (${currentDate}) 所有的點名紀錄嗎？\n\n注意：\n1. 作業項目名稱會保留\n2. 所有學生狀態將重置為「未繳交」`,
+                () => {
+                    setRecords(prev => ({
+                        ...prev,
+                        [currentDate]: {}
+                    }));
+                }
+            );
+          };
+
+          // 移除所有作業項目 (連同欄位一起刪除)
+          const removeAllAssignments = () => {
+            if (assignments.length === 0) return;
+            openModal(
+                '確定要移除所有作業項目嗎？\n\n注意：這將會清空目前的作業列表，您需要重新輸入作業名稱。',
+                () => setAssignments([])
+            );
+          };
+
+          // 取得某作業已繳交的學生名單 (讀取當前日期的紀錄)
+          const getCompletedList = (assignmentId) => {
+            return records[currentDate]?.[assignmentId] || [];
+          };
+
+          // 檢查某學生是否缺交某作業
+          const isMissing = (assignmentId, studentId) => {
+            const completed = getCompletedList(assignmentId);
+            return !completed.includes(studentId);
+          };
+
+          // 產生全班缺交總表
+          const generateSummary = () => {
+            if (assignments.length === 0) return [];
+
+            const summary = [];
+            studentIds.forEach(studentId => {
+              const missingItems = assignments.filter(a => isMissing(a.id, studentId));
+              if (missingItems.length > 0) {
+                summary.push({
+                  id: studentId,
+                  items: missingItems.map(a => a.name)
+                });
+              }
+            });
+            return summary;
+          };
+
+          const missingSummary = generateSummary();
+          const allClear = assignments.length > 0 && missingSummary.length === 0;
+
+          return (
+            <div className="min-h-screen bg-sky-50 text-gray-800 font-sans pb-20">
+              <CustomConfirmModal 
+                  isOpen={isModalOpen}
+                  message={modalMessage}
+                  onConfirm={handleConfirm}
+                  onCancel={handleCancel}
+              />
+              {/* 頂部導航與日期選擇 - 可愛版 */}
+              <div className="bg-white sticky top-0 z-20 shadow-xl border-b-4 border-blue-200">
+                <div className="max-w-6xl mx-auto px-4 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <h1 className="text-3xl font-extrabold text-blue-600 flex items-center gap-2">
+                    <span className="text-4xl animate-bounce-cute">📘</span>
+                    作業小幫手
+                  </h1>
+                  
+                  <div className="flex items-center gap-2 bg-yellow-100 p-2 rounded-xl self-start md:self-auto border-2 border-yellow-300">
+                    <Calendar className="w-6 h-6 text-yellow-600 ml-1" />
+                    <input 
+                      type="date" 
+                      value={currentDate}
+                      onChange={(e) => setCurrentDate(e.target.value)}
+                      className="bg-transparent border-none focus:ring-0 text-gray-700 font-bold py-1 px-2 cursor-pointer outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="max-w-6xl mx-auto px-4 py-8 space-y-10">
+                
+                {/* 重點區域：未完成名單彙整 - 可愛版 */}
+                {assignments.length > 0 && (
+                  <section className="bg-white rounded-3xl shadow-2xl border-4 border-pink-300 overflow-hidden">
+                    <div className="bg-pink-100 px-6 py-4 border-b-2 border-pink-200 flex justify-between items-center flex-wrap gap-2">
+                      <h2 className="text-2xl font-extrabold text-pink-700 flex items-center gap-2">
+                        <span className="text-3xl">🚨</span>
+                        今日未完成看板
+                      </h2>
+                      <span className={`text-lg font-bold px-4 py-1.5 rounded-full ${allClear ? 'bg-emerald-100 text-emerald-700 animate-pulse-bright' : 'bg-red-200 text-red-800 shadow-md'}`}>
+                        {allClear ? '✨ 全班都過關囉！' : `😢 還有 ${missingSummary.length} 位同學未完成`}
+                      </span>
+                    </div>
+                    
+                    <div className="p-6">
+                      {allClear ? (
+                        <div className="text-center py-8 animate-fade-in">
+                          <div className="text-8xl mb-4 animate-bounce-cute">💯</div>
+                          <h3 className="text-3xl font-extrabold text-emerald-600">太棒了！全班作業都完成了！</h3>
+                          <p className="text-gray-500 mt-2 text-lg">今天的表現超級棒！</p>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+                          {missingSummary.map(student => (
+                            <div key={student.id} className="bg-pink-50 border-2 border-pink-200 rounded-2xl p-4 flex flex-col items-center text-center shadow-lg shadow-pink-100/50 transform hover:scale-105 transition-transform duration-300">
+                              <div className="w-16 h-16 bg-pink-300 text-white rounded-full flex items-center justify-center text-2xl font-extrabold mb-3 shadow-md shadow-pink-400">
+                                {student.id}
+                              </div>
+                              <p className="text-pink-600 font-bold mb-2">缺交項目：</p>
+                              <div className="flex flex-wrap gap-2 justify-center w-full">
+                                {student.items.map((item, idx) => (
+                                  <span key={idx} className="text-sm bg-white text-red-600 border border-red-300 px-3 py-1 rounded-full font-bold shadow-sm break-all">
+                                    ❌ {item}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </section>
+                )}
+
+                {/* 老師操作區域 */}
+                <div className="space-y-8">
+                  <div className="flex flex-col xl:flex-row justify-between items-end xl:items-center gap-4 border-b pb-4 border-blue-200">
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 w-full xl:w-auto">
+                      <h2 className="text-2xl font-extrabold text-blue-700 whitespace-nowrap">
+                        ✏️ 作業登記區 
+                        <span className="text-lg font-normal text-gray-500 ml-2">
+                          (共 {assignments.length} 項)
+                        </span>
+                      </h2>
+                      
+                      {/* 全域管理按鈕群組 */}
+                      {assignments.length > 0 && (
+                        <div className="flex gap-3 mt-2 sm:mt-0">
+                          <button 
+                            onClick={resetTodayRecords}
+                            className="text-sm bg-yellow-100 border-2 border-yellow-300 text-yellow-800 hover:bg-yellow-200 flex items-center gap-1 px-4 py-2 rounded-xl transition-colors shadow-md bubbly-button-active"
+                            title="保留作業項目，但將今日所有勾選歸零"
+                          >
+                            <Eraser className="w-4 h-4" /> 清空今日紀錄
+                          </button>
+                          <button 
+                            onClick={removeAllAssignments}
+                            className="text-sm bg-red-100 border-2 border-red-300 text-red-700 hover:bg-red-200 flex items-center gap-1 px-4 py-2 rounded-xl transition-colors shadow-md bubbly-button-active"
+                            title="刪除所有作業項目欄位"
+                          >
+                            <Trash2 className="w-4 h-4" /> 移除所有項目
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    
+                    {/* 新增作業功能 */}
+                    <div className="flex gap-2 w-full xl:w-auto">
+                      <input
+                        type="text"
+                        placeholder="🎁 輸入新作業名稱 (按 Enter 新增)"
+                        value={newAssignmentName}
+                        onChange={(e) => setNewAssignmentName(e.target.value)}
+                        onKeyDown={handleAddKeyDown}
+                        className="flex-1 border-2 border-blue-300 rounded-xl px-4 py-2 text-base focus:outline-none focus:ring-4 focus:ring-blue-100 min-w-[200px] shadow-lg shadow-blue-100/50"
+                      />
+                      <button 
+                        onClick={addAssignment}
+                        className="bg-blue-500 hover:bg-blue-600 text-white px-5 py-2 rounded-xl text-base font-bold flex items-center gap-1 transition-colors whitespace-nowrap shadow-xl shadow-blue-300/50 bubbly-button-active"
+                      >
+                        <Plus className="w-5 h-5" /> 新增
+                      </button>
+                    </div>
+                  </div>
+
+                  {assignments.length === 0 ? (
+                    <div className="text-center py-16 bg-white rounded-3xl border-4 border-dashed border-blue-300 shadow-xl">
+                      <div className="bg-blue-100 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4 border-4 border-blue-300">
+                        <Plus className="w-10 h-10 text-blue-500" />
+                      </div>
+                      <h3 className="text-2xl font-bold text-gray-600">快來建立今天的作業清單吧！</h3>
+                      <p className="text-gray-400 mt-2 text-lg">在上面的框框裡輸入作業名稱，按下「新增」就可以開始點名囉！</p>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-8">
+                      {assignments.map(assignment => {
+                        const completedList = getCompletedList(assignment.id);
+                        const isAllDone = completedList.length === totalStudents;
+                        const isEditingThis = editingId === assignment.id;
+
+                        return (
+                          <div key={assignment.id} className="bg-white rounded-3xl shadow-2xl border-4 border-blue-100 overflow-hidden transition-all hover:shadow-blue-200/50">
+                            <div className="px-6 py-4 border-b-2 border-blue-100 bg-blue-50 flex flex-col sm:flex-row justify-between items-center gap-3">
+                              
+                              {/* 標題與編輯區 */}
+                              <div className="flex items-center gap-3 flex-1 w-full overflow-hidden">
+                                {isEditingThis ? (
+                                  <div className="flex items-center gap-2 w-full max-w-md animate-fade-in">
+                                    <input
+                                      type="text"
+                                      value={editName}
+                                      onChange={(e) => setEditName(e.target.value)}
+                                      onKeyDown={(e) => handleEditKeyDown(e, assignment.id)}
+                                      onBlur={() => saveEdit(assignment.id)}
+                                      autoFocus
+                                      className="flex-1 border-2 border-emerald-400 rounded-xl px-3 py-1.5 text-xl font-extrabold text-gray-800 focus:outline-none focus:ring-4 focus:ring-emerald-100"
+                                    />
+                                    <button 
+                                      onMouseDown={(e) => e.preventDefault()}
+                                      onClick={() => saveEdit(assignment.id)}
+                                      className="text-emerald-600 hover:bg-emerald-50 p-2 rounded-full bubbly-button-active"
+                                    >
+                                      <CheckCircle className="w-6 h-6" />
+                                    </button>
+                                    <button 
+                                       onMouseDown={(e) => e.preventDefault()}
+                                       onClick={() => setEditingId(null)}
+                                       className="text-red-500 hover:bg-red-50 p-2 rounded-full bubbly-button-active"
+                                    >
+                                      <X className="w-6 h-6" />
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <>
+                                    <div className="flex items-center gap-2 cursor-pointer group truncate" onClick={() => startEditing(assignment.id, assignment.name)}>
+                                      <h3 className="font-extrabold text-xl text-blue-700 border-b-2 border-transparent group-hover:border-blue-400 transition-colors truncate">
+                                        ⭐ {assignment.name}
+                                      </h3>
+                                      <Edit2 className="w-5 h-5 text-gray-400 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" />
+                                    </div>
+                                    {isAllDone && (
+                                      <span className="bg-emerald-200 text-emerald-800 text-sm px-3 py-1.5 rounded-full font-bold flex items-center gap-1 whitespace-nowrap flex-shrink-0 animate-pulse-bright shadow-md">
+                                        <CheckCircle className="w-4 h-4" /> 恭喜收齊！
+                                      </span>
+                                    )}
+                                  </>
+                                )}
+                              </div>
+
+                              {/* 統計與按鈕區 */}
+                              <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
+                                <div className="text-base bg-white px-4 py-1.5 rounded-full border-2 border-blue-200 shadow-md">
+                                  <span className="text-gray-500">已交：</span>
+                                  <span className={`font-extrabold text-lg ${isAllDone ? 'text-emerald-600' : 'text-blue-600'}`}>
+                                    {completedList.length}
+                                  </span>
+                                  <span className="text-gray-400"> / {totalStudents}</span>
+                                </div>
+                                
+                                <div className="flex items-center gap-1">
+                                  {/* 單項清空勾選按鈕 */}
+                                  <button 
+                                    onClick={() => clearAssignmentRecord(assignment.id)}
+                                    className="text-yellow-600 hover:text-yellow-800 p-2 rounded-full hover:bg-yellow-100 transition-colors bubbly-button-active"
+                                    title="清空此作業的勾選 (重置為 0)"
+                                  >
+                                    <Eraser className="w-5 h-5" />
+                                  </button>
+
+                                  {/* 刪除欄位按鈕 */}
+                                  <button 
+                                    onClick={() => deleteAssignment(assignment.id)}
+                                    className="text-pink-500 hover:text-pink-700 p-2 rounded-full hover:bg-pink-100 transition-colors bubbly-button-active"
+                                    title="移除此作業項目"
+                                  >
+                                    <Trash2 className="w-5 h-5" />
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="p-6 bg-white">
+                              {/* 固定為 grid-cols-5 排版 */}
+                              <div className="grid grid-cols-5 gap-3">
+                                {studentIds.map(id => {
+                                  const isDone = completedList.includes(id);
+                                  return (
+                                    <button
+                                      key={id}
+                                      onClick={() => toggleStudent(assignment.id, id)}
+                                      className={`
+                                        h-12 w-full rounded-xl font-extrabold text-lg transition-all duration-200 flex items-center justify-center select-none border-2
+                                        ${isDone 
+                                          ? 'bg-emerald-400 text-white shadow-lg shadow-emerald-200 border-emerald-500 transform scale-100' 
+                                          : 'bg-white border-pink-300 text-pink-500 shadow-md shadow-pink-100 hover:bg-pink-50 hover:border-pink-500'}
+                                          bubbly-button-active
+                                      `}
+                                      title={isDone ? '已繳交！點擊取消' : '未繳交！點擊打勾'}
+                                    >
+                                      {id}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        };
+
+        // 渲染應用程式
+        ReactDOM.render(<HomeworkTracker />, document.getElementById('root'));
+    </script>
+</body>
+</html>
